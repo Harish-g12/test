@@ -41,3 +41,29 @@ To remove this Deployment and Service:
 ```sh
 kubectl --context kind-kind delete -f k8s/
 ```
+
+## Jenkins: deploy changes on main
+
+1. Push this repository, including the [Jenkinsfile](./Jenkinsfile), to GitHub.
+2. Use a trusted Jenkins agent on the kind host. Install Git, Docker CLI, kind
+   and kubectl there. In **Manage Jenkins > Nodes**, assign that agent the
+   label `kind-local`. As the agent OS user, verify `docker info`,
+   `kind get clusters` (must list `kind`) and
+   `kubectl --context kind-kind -n default get deployment python-webapp`.
+   The agent needs access to the Docker daemon used by kind and a kubeconfig
+   permitting deployment and service updates and rollout observation in `default`.
+   Do not commit credentials or run untrusted pull request code on this agent.
+3. With the Git and Pipeline plugins installed, create a **Pipeline** job.
+   Choose **Pipeline script from SCM > Git**, enter the repository URL, set
+   branch `*/main`, and leave the script path as `Jenkinsfile`. Select a
+   read-only Jenkins credential if the repository is private.
+4. Save and click **Build Now** once. Jenkins then polls GitHub every two
+   minutes; a new commit on `main` triggers a build without a webhook.
+5. To demonstrate automation, change the greeting in `index.html`, commit it
+   and push to `main`. Without clicking Build Now again, check the new build's
+   **Console Output** and run `kubectl get deployment python-webapp -o wide`.
+   The image tag should match `git rev-parse HEAD` for the deployed commit.
+   Use the Service port-forward above to check the new greeting.
+
+GitHub stores the source, not the built image. Jenkins builds the image on the
+agent and loads it directly into kind; this workflow needs no image registry.
